@@ -434,8 +434,11 @@ class GeometricModel:
             assert len(np.unique(orders)) == 1
             if orders[0] == order:
                 return self._mesh
+            element_args = (None, True)
+            if "gdim" in inspect.signature(dolfinx.fem.finiteelement).parameters:
+                element_args = (geom_dim, *element_args)
             elements_cpp = [
-                dolfinx.cpp.fem.FiniteElement_float64(e.basix_element._e, None, True)
+                dolfinx.cpp.fem.FiniteElement_float64(e.basix_element._e, *element_args)
                 for e in elements
             ]
             # NOTE: Both dofmaps have the same IndexMap, but different cell_dofs
