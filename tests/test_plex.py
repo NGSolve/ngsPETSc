@@ -49,7 +49,27 @@ def test_ngs_plex_2d():
     plex = meshMap.petscPlex
     assert _plex_number_of_points(plex) == 2
 
+@pytest.fixture
+def use_regions():
+    """Set -dm_plex_netgen_use_regions for the duration of a test."""
+    options = PETSc.Options()
+    options["dm_plex_netgen_use_regions"] = True
+    yield
+    options.delValue("dm_plex_netgen_use_regions")
+
+
 @pytest.mark.mpi_skip
+def test_netgen_plex_has_no_region_name_labels_by_default():
+    """Add no region name labels without -dm_plex_netgen_use_regions."""
+    face = WorkPlane().Rectangle(1, 2).Face()
+    face.edges.Min(X).name = "left"
+    ngmesh = OCCGeometry(face, dim=2).GenerateMesh(maxh=0.5)
+    plex = MeshMapping(ngmesh).petscPlex
+    assert not plex.hasLabel("left")
+
+
+@pytest.mark.mpi_skip
+@pytest.mark.usefixtures("use_regions")
 @pytest.mark.parametrize("geometric_dim", [2, 3])
 def test_netgen_plex_has_region_name_labels(geometric_dim):
     """Mark the facets of each named region in a label with that name."""
@@ -70,6 +90,7 @@ def test_netgen_plex_has_region_name_labels(geometric_dim):
 
 
 @pytest.mark.mpi_skip
+@pytest.mark.usefixtures("use_regions")
 def test_netgen_plex_labels_cells_of_one_named_region():
     """Mark the cells of a mesh with one named region in Cell Sets and in its label."""
     face = WorkPlane().Rectangle(1, 2).Face()
