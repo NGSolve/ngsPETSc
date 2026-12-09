@@ -248,12 +248,21 @@ def createPETScDMPlex(ngMesh, comm, name):
         plex = PETSc.DMPlex().createFromCellList(tdim, T, V, comm=comm)
         vStart, _ = plex.getDepthStratum(0)
         codim_label = {0: CELL_SETS_LABEL, 1: FACE_SETS_LABEL, 2: EDGE_SETS_LABEL}
+        # With -dm_plex_netgen_use_regions, also mark each entity in the label
+        # named after its region, with the same value.
+        use_regions = PETSc.Options().getBool("dm_plex_netgen_use_regions", False)
         for codim in range(tdim):
-            if codim == 0 and (1 == cells_np["index"]).all():
+            region_names = []
+            if use_regions:
+                region_names = ngMesh.GetRegionNames(dim=tdim - codim)
+            # Cells need no labels if they all belong to one region without a name.
+            if codim == 0 and (1 == cells_np["index"]).all() and not any(region_names):
                 continue
             for e in els[tdim - codim]():
                 join = plex.getFullJoin([vStart+v.nr-1 for v in e.vertices])
                 plex.setLabelValue(codim_label[codim], join[0], int(e.index))
+                if use_regions and region_names[e.index - 1]:
+                    plex.setLabelValue(region_names[e.index - 1], join[0], int(e.index))
     else:
         T = np.empty((0, tdim + 1), dtype=PETSc.IntType)
         V = np.empty((0, gdim), dtype=PETSc.RealType)
