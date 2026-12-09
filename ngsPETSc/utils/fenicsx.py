@@ -334,7 +334,11 @@ class GeometricModel:
                     max_facet_to_cell_links,
                 )
             else:
-                cpp_mesh = dolfinx.cpp.mesh.create_mesh(
+                create_mesh = dolfinx.cpp.mesh.create_mesh
+                if hasattr(dolfinx.cpp.mesh, "_create_mixed_mesh"):
+                    create_mesh = dolfinx.cpp.mesh._create_mixed_mesh
+                    partitioner = dolfinx.mesh._wrap_partitioner(partitioner)
+                cpp_mesh = create_mesh(
                     self.comm,
                     T,
                     c_els,
