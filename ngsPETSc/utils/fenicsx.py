@@ -311,27 +311,18 @@ class GeometricModel:
             ]
             T = [Ti.flatten().copy() for Ti in T]
             V = V[:, :gdim].copy()
-            _cm = dolfinx.mesh.create_mesh
-            _cm_sig = inspect.signature(_cm)
-            mesh_kwargs = {}
-            if "num_threads" in _cm_sig.parameters:
-                mesh_kwargs["num_threads"] = num_threads
-            if "ghost_mode" in _cm_sig.parameters:
-                mesh_kwargs["ghost_mode"] = ghost_mode
-            if hasattr(dolfinx.mesh, "create_geometric_cell_partitioner"):
-                mesh_kwargs["cell_weights"] = None
-            if "reorder_fn" in _cm_sig.parameters:
-                mesh_kwargs["reorder_fn"] = None
-            if "max_facet_to_cell_links" in _cm_sig.parameters:
-                mesh_kwargs["max_facet_to_cell_links"] = max_facet_to_cell_links
-            if Version(dolfinx.__version__) < Version("0.11.0"):
-                cpp_mesh = dolfinx.cpp.mesh.create_mesh(
+            if Version(dolfinx.__version__) >= Version("0.12.0.dev0"):
+                cpp_mesh = dolfinx.cpp.mesh._create_mixed_mesh(
                     self.comm,
                     T,
                     c_els,
                     V,
-                    partitioner,
+                    dolfinx.mesh._wrap_partitioner(partitioner),
+                    ghost_mode,
                     max_facet_to_cell_links,
+                    num_threads,
+                    cell_weights=None,
+                    reorder_fn=None,
                 )
             else:
                 cpp_mesh = dolfinx.cpp.mesh.create_mesh(
@@ -339,8 +330,8 @@ class GeometricModel:
                     T,
                     c_els,
                     V,
-                    partitioner=partitioner,
-                    **mesh_kwargs,
+                    partitioner,
+                    max_facet_to_cell_links,
                 )
             # Wrap as Python object
             mesh = dolfinx.mesh.Mesh(cpp_mesh, domain=None)
@@ -430,8 +421,11 @@ class GeometricModel:
             assert len(np.unique(orders)) == 1
             if orders[0] == order:
                 return self._mesh
+            element_args = (None, True)
+            if Version(dolfinx.__version__) >= Version("0.12.0.dev0"):
+                element_args = (geom_dim, *element_args)
             elements_cpp = [
-                dolfinx.cpp.fem.FiniteElement_float64(e.basix_element._e, None, True)
+                dolfinx.cpp.fem.FiniteElement_float64(e.basix_element._e, *element_args)
                 for e in elements
             ]
             # NOTE: Both dofmaps have the same IndexMap, but different cell_dofs
